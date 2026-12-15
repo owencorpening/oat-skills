@@ -1,6 +1,6 @@
 # oat-skills
 
-Claude Code skills from OAT (Owen's Analytical Tools), by Owen Corpening.
+Claude Code skills from OAT (Owen's Applied Thinking), by Owen Corpening.
 
 ## Skillsinator
 
