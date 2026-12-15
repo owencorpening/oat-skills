@@ -22,8 +22,12 @@ Either way it asks before installing anything.
 
 ### Install in claude.ai
 
-Download `skillsinator.skill` from the latest release (or zip the
-`skills/skillsinator` folder) and save it as a skill in your Claude account.
+1. Download this repo: on GitHub, **Code → Download ZIP**, then unzip it.
+2. Zip the `skills/skillsinator` folder, keeping the folder itself at the top
+   of the zip. From the unzipped repo's `skills` folder:
+   `zip -r skillsinator.zip skillsinator`
+3. In claude.ai, go to **Settings → Capabilities → Skills** and upload
+   `skillsinator.zip`.
 
 ### Install in Claude Code
 
