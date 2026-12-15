@@ -57,10 +57,13 @@ filters and sorts on its own, so it handles long lists.
    line), "installs" (number or null), "installed" (true/false), "flags"
    (list such as "scripts", "downloads a program", "hooks"; [] if not
    reviewed)}`. Only include what you actually know; leave the rest null or
-   empty rather than guessing. Write every `<` inside the JSON as `<`.
+   empty rather than guessing. Write every `<` inside the JSON as `\u003c`
+   (the six characters backslash, u, 0, 0, 3, c), so text from a skill's
+   repo can never close the `<script>` block.
 3. Replace `__MORE_PROMPT__` with a JSON string such as
    `"Skillsinator: load more results for design"` when there are more
-   results than you showed, or `""` when there are none.
+   results than you showed, or `""` when there are none. Escape `<` the
+   same way here.
 4. Show it with the drawing tool. Use at most 50 skills per panel; "Load
    more" asks you for the next batch, and you show a new panel with them.
 
