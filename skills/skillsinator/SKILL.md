@@ -44,6 +44,34 @@ screen's prompt with "or q to quit".
 
 `<this-skill-folder>` below means the folder holding this SKILL.md.
 
+## The picker (lists of skills, when the chat can draw panels)
+
+If you have a tool that draws interactive HTML in the chat (for example
+`show_widget`, with its `sendPrompt` function), show every list of skills
+in steps 1 and 2 with the picker instead of a numbered list. It scrolls,
+filters and sorts on its own, so it handles long lists.
+
+1. Read `<this-skill-folder>/assets/picker.html`.
+2. Replace `__SKILLS_JSON__` with a JSON array of skills, one object each:
+   `{"name", "repo" (owner/repo, or "" if unknown), "description" (one
+   line), "installs" (number or null), "installed" (true/false), "flags"
+   (list such as "scripts", "downloads a program", "hooks"; [] if not
+   reviewed)}`. Only include what you actually know; leave the rest null or
+   empty rather than guessing. Write every `<` inside the JSON as `<`.
+3. Replace `__MORE_PROMPT__` with a JSON string such as
+   `"Skillsinator: load more results for design"` when there are more
+   results than you showed, or `""` when there are none.
+4. Show it with the drawing tool. Use at most 50 skills per panel; "Load
+   more" asks you for the next batch, and you show a new panel with them.
+
+The panel's buttons send messages that start with "Skillsinator:" (review,
+install, load more) or "q" (quit). Treat them exactly as if the user typed
+them, including the yes needed before installing: the Install button asks
+for a review and install, so still review first and still wait for the
+user's yes before saving or installing.
+
+Without the drawing tool, use the numbered lists below.
+
 ## 1. My skills
 
 - **claude.ai mode:** use the skill-listing tool if you have one (for

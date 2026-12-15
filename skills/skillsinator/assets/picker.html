@@ -1,0 +1,83 @@
+<h2 class="sr-only">Skillsinator picker: a searchable, scrollable list of Claude skills with a detail panel and install buttons.</h2>
+<style>
+.sk-row{display:block;width:100%;text-align:left;border:none;border-bottom:0.5px solid var(--border);border-radius:0;background:transparent;padding:10px 12px;cursor:pointer;font:inherit;color:var(--text-primary)}
+.sk-row:hover{background:var(--fill-ghost-hover)}
+.sk-row[aria-selected="true"]{background:var(--fill-ghost-selected)}
+.sk-badge{display:inline-block;font-size:11px;padding:2px 8px;border-radius:var(--radius);margin-left:6px;vertical-align:1px}
+.sk-ok{background:var(--bg-success);color:var(--text-success)}
+.sk-warn{background:var(--bg-warning);color:var(--text-warning)}
+</style>
+<div style="display:flex;gap:8px;align-items:center;margin:0 0 12px">
+  <input id="q" type="search" placeholder="Filter by name, author or purpose" style="flex:1" aria-label="Filter skills">
+  <select id="show" aria-label="Show">
+    <option value="all">All</option>
+    <option value="installed">Installed</option>
+    <option value="new">Not installed</option>
+  </select>
+  <select id="sort" aria-label="Sort">
+    <option value="name">A to Z</option>
+    <option value="installs">Most installs</option>
+  </select>
+</div>
+<div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:16px">
+  <div>
+    <div id="count" style="font-size:13px;color:var(--text-secondary);margin:0 0 6px"></div>
+    <div id="list" role="listbox" aria-label="Skills" style="max-height:380px;overflow-y:auto;border:0.5px solid var(--border);border-radius:var(--radius)"></div>
+    <div style="display:flex;gap:8px;margin-top:8px">
+      <button id="more" style="display:none">Load more ↗</button>
+      <button id="quit">Quit ↗</button>
+    </div>
+  </div>
+  <div id="detail" style="background:var(--surface-2);border:0.5px solid var(--border);border-radius:12px;padding:1rem 1.25rem;min-height:200px"></div>
+</div>
+<script>
+const SKILLS = __SKILLS_JSON__;
+const MORE_PROMPT = __MORE_PROMPT__;
+const $ = id => document.getElementById(id);
+let selected = null;
+const fmt = n => n == null ? "" : n >= 1e6 ? (Math.round(n/1e5)/10) + "M installs" : n >= 1e3 ? Math.round(n/1e3) + "K installs" : n + " installs";
+function el(tag, text, style){const e=document.createElement(tag); if(text!=null) e.textContent=String(text); if(style) e.style.cssText=style; return e;}
+function view(){
+  const q = $("q").value.trim().toLowerCase(), show = $("show").value, sort = $("sort").value;
+  let rows = SKILLS.filter(s => (show==="all" || (show==="installed") === !!s.installed) &&
+    (!q || ((s.name||"")+" "+(s.repo||"")+" "+(s.description||"")).toLowerCase().includes(q)));
+  rows.sort((a,b) => sort==="installs" ? (b.installs||0)-(a.installs||0) || String(a.name).localeCompare(String(b.name)) : String(a.name).localeCompare(String(b.name)));
+  $("count").textContent = rows.length + " of " + SKILLS.length + " skills";
+  const list = $("list"); list.replaceChildren();
+  if(!rows.length){ list.append(el("div","No skills match. Clear the filter or ask Claude to search for more.","padding:12px;font-size:13px;color:var(--text-secondary)")); }
+  for(const s of rows){
+    const b = el("button"); b.className="sk-row"; b.setAttribute("role","option");
+    b.setAttribute("aria-selected", s===selected ? "true":"false");
+    const top = el("div", s.name, "font-size:14px;font-weight:500");
+    if(s.installed){const t=el("span","Installed"); t.className="sk-badge sk-ok"; top.append(t);}
+    b.append(top, el("div", s.repo || "", "font-size:12px;color:var(--text-secondary);font-family:var(--font-mono)"));
+    b.onclick = () => { selected = s; view(); };
+    list.append(b);
+  }
+  detail();
+}
+function detail(){
+  const d = $("detail"); d.replaceChildren();
+  const s = selected;
+  if(!s){ d.append(el("div","Pick a skill to see its details.","font-size:14px;color:var(--text-secondary)")); return; }
+  d.append(el("div", s.name, "font-size:18px;font-weight:500"));
+  d.append(el("div", (s.repo || "") + (s.installs ? " · " + fmt(s.installs) : ""), "font-size:13px;color:var(--text-secondary);margin:2px 0 10px"));
+  d.append(el("p", s.description || "", "font-size:14px;line-height:1.6;margin:0 0 12px"));
+  const f = el("div","", "margin:0 0 14px");
+  const flags = Array.isArray(s.flags) ? s.flags : [];
+  if(flags.length){ for(const x of flags){const t=el("span","Has "+x); t.className="sk-badge sk-warn"; t.style.marginLeft="0"; t.style.marginRight="6px"; f.append(t);} }
+  else f.append(el("span","Not reviewed yet. Review checks the files.","font-size:13px;color:var(--text-secondary)"));
+  d.append(f);
+  const btns = el("div","", "display:flex;gap:8px;flex-wrap:wrap");
+  if(s.repo){
+    const r = el("button","Review files ↗"); r.onclick = () => sendPrompt("Skillsinator: review the " + s.name + " skill from " + s.repo);
+    btns.append(r);
+    if(!s.installed){ const i = el("button","Install ↗"); i.onclick = () => sendPrompt("Skillsinator: review and install the " + s.name + " skill from " + s.repo); btns.append(i); }
+  }
+  d.append(btns);
+}
+if(MORE_PROMPT){ $("more").style.display=""; $("more").onclick = () => sendPrompt(MORE_PROMPT); }
+$("quit").onclick = () => sendPrompt("q");
+["q","show","sort"].forEach(id => $(id).addEventListener("input", view));
+view();
+</script>
