@@ -12,6 +12,8 @@ Type `/skillsinator` in Claude Code and pick from a numbered menu:
 3. **Skill details**: read what a skill does, and whether it runs code, before installing
 4. **Install a skill**: one confirmation, no commands to type
 
+Type `q` on any screen to quit.
+
 Skillsinator always shows the exact command and waits for your yes before installing anything.
 
 ### Install
