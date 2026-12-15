@@ -18,10 +18,17 @@ Skillsinator
   2. Find skills     (search the skills.sh directory)
   3. Skill details   (read about one skill before installing)
   4. Install a skill
-  5. Done
+  5. Done           (or q, from any screen)
 ```
 
 After each step, show the menu again unless the user picked 5.
+
+**q quits from any screen.** If the user answers `q` (or `quit`) to any
+prompt, at the menu, in a list, or when asked to confirm, stop the wizard
+at once: run nothing more, install nothing, and reply with one line saying
+Skillsinator is closed and `/skillsinator` opens it again. End every screen's
+prompt with "or q to quit".
+
 Keep every screen short. Number every list so the user can answer with a number.
 
 ### 1. My skills
