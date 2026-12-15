@@ -1,22 +1,31 @@
 # oat-skills
 
-Claude Code skills from OAT (Owen's Applied Thinking), by Owen Corpening.
+Claude skills from OAT (Owen's Applied Thinking), by Owen Corpening.
 
 ## Skillsinator
 
-Browse, inspect and install Claude Code skills without typing `npx` commands.
-Type `/skillsinator` in Claude Code and pick from a numbered menu:
+Browse, review and install Claude skills without typing commands. Works in
+**claude.ai** and in **Claude Code**. Type `/skillsinator` (or just ask to
+find a skill) and pick from a numbered menu:
 
-1. **My skills**: see what's installed, for all projects and this one
-2. **Find skills**: search the skills.sh directory
-3. **Skill details**: read what a skill does, and whether it runs code, before installing
-4. **Install a skill**: one confirmation, no commands to type
+1. **My skills**: see what you have
+2. **Find skills**: search for a skill by what you want it to do
+3. **Skill details**: what a skill does, and whether it runs scripts,
+   downloads programs or installs hooks, before you install it
+4. **Install a skill**: one yes, no commands to type
 
 Type `q` on any screen to quit.
 
-Skillsinator always shows the exact command and waits for your yes before installing anything.
+In claude.ai, Skillsinator packages the skill so you can save it to your
+Claude account from the chat. In Claude Code, it runs the install for you.
+Either way it asks before installing anything.
 
-### Install
+### Install in claude.ai
+
+Download `skillsinator.skill` from the latest release (or zip the
+`skills/skillsinator` folder) and save it as a skill in your Claude account.
+
+### Install in Claude Code
 
 ```
 npx skills add owencorpening/oat-skills --skill skillsinator --agent claude-code -g
@@ -24,4 +33,4 @@ npx skills add owencorpening/oat-skills --skill skillsinator --agent claude-code
 
 Then start a new Claude Code session and type `/skillsinator`.
 
-Requires Node.js.
+Claude Code mode needs Node.js and git.
