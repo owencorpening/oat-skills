@@ -20,6 +20,15 @@ In claude.ai, Skillsinator packages the skill so you can save it to your
 Claude account from the chat. In Claude Code, it runs the install for you.
 Either way it asks before installing anything.
 
+### Alternatives
+
+- To search, install and list skills from the terminal, for Claude Code or 70 other coding agents, the `skills` command (`npx skills`) does it directly and checks skills.sh security audits.
+- To search and install from inside an agent chat, the find-skills skill wraps that same command.
+- To browse a large catalog on a website, with one-click install through a desktop app, ClaudSkills offers that in its paid plan.
+- To have skills chosen and loaded for you on each request, Skillier does that from a scanned index.
+
+See [docs/competitors.md](docs/competitors.md) for a sourced comparison.
+
 ### Install in claude.ai
 
 1. Download this repo: on GitHub, **Code → Download ZIP**, then unzip it.
