@@ -153,13 +153,38 @@ critical risk. Install it anyway?"), so the yes is given knowing it.
   so never say it was saved.
 
 **Claude Code mode**
-Ask once: all projects (recommended) or this project only. Show the exact
-command and run it only after the user says yes:
+Ask two things in one screen, each with a default:
+
+1. Where: all projects (recommended) or this project only.
+2. For which coding agents: Claude Code (the default), or others too. The
+   `skills` command installs for over 70 agents. Offer these by number,
+   plus "other: type its name":
+   ```
+   1. Claude Code       6. Windsurf
+   2. GitHub Copilot    7. Cline
+   3. Cursor            8. Roo Code
+   4. Codex             9. OpenCode
+   5. Gemini CLI       10. Universal (the shared .agents/skills folder)
+   ```
+   The `--agent` names for these are `claude-code`, `github-copilot`,
+   `cursor`, `codex`, `gemini-cli`, `windsurf`, `cline`, `roo`, `opencode`
+   and `universal`. The user can pick several. If they already chose
+   agents earlier in this conversation, offer the same ones again.
+
+Use a typed name only if it is lowercase letters, digits and hyphens;
+otherwise ask again. If the command answers that an agent name is invalid,
+show the user its list of valid names and ask again; install nothing.
+
+Show the exact command and run it only after the user says yes. Give one
+`--agent` per chosen agent, for example `--agent claude-code --agent cursor`:
 - All projects: `npx -y skills add <owner>/<repo> --skill <name> --agent claude-code -g`
 - This project: `npx -y skills add <owner>/<repo> --skill <name> --agent claude-code`
 
-Afterwards run the inventory again and confirm the skill appears. Tell the
-user to start a new Claude Code session so it loads.
+Afterwards confirm it installed. For Claude Code, run the inventory again
+and check the skill appears. For each other agent, run
+`npx -y skills ls -a <agent> --json` (add `-g` for all projects) and check
+the skill is listed. Tell the user to start a new session of each agent so
+the skill loads.
 
 ## Rules
 

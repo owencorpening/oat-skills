@@ -17,7 +17,9 @@ find a skill) and pick from a numbered menu:
 Type `q` on any screen to quit.
 
 In claude.ai, Skillsinator packages the skill so you can save it to your
-Claude account from the chat. In Claude Code, it runs the install for you.
+Claude account from the chat. In Claude Code, it runs the install for you,
+for Claude Code or any other coding agent the `skills` command supports
+(Cursor, Codex, GitHub Copilot and more).
 Either way it asks before installing anything.
 
 ### Alternatives
