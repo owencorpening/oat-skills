@@ -26,7 +26,7 @@ Either way it asks before installing anything.
 
 Outside claude.ai itself, Skillsinator is the only tool found that installs skills into claude.ai. For everything else, there are alternatives:
 
-- To add a skill from claude.ai's own directory, open **Explore** in claude.ai's sidebar, choose the **Plugins** tab and filter to **Skills**; to add one you already have as a zip, upload it there with **Add**.
+- To add a skill from claude.ai's own directory, open **Explore** in claude.ai's sidebar, choose the **Plugins** tab and filter to **Skills**; to add one you already have as a zip, upload it there with **Add**, then **Upload plugin**.
 - To do the same from a side bar in VS Code, for Claude Code or any other agent the `skills` command supports, the [Skillsinator VS Code extension](https://github.com/owencorpening/oat-skillsinator) reviews each skill's files and shows its skills.sh security audits before a one-confirmation install. Install it from the [Visual Studio Marketplace](https://marketplace.visualstudio.com/items?itemName=owencorpening.oat-skillsinator) or [Open VSX](https://open-vsx.org/extension/owencorpening/oat-skillsinator).
 - To search, install and list skills from the terminal, for Claude Code or 70 other coding agents, the `skills` command (`npx skills`) does it directly and checks skills.sh security audits.
 - To search and install from inside an agent chat, the find-skills skill wraps that same command.
@@ -40,7 +40,9 @@ See [docs/competitors.md](docs/competitors.md) for a sourced comparison.
 1. Download `skillsinator.zip` from the
    [latest release](https://github.com/owencorpening/oat-skills/releases/latest).
 2. In claude.ai, open **Explore** in the sidebar, choose the **Plugins** tab,
-   filter to **Skills**, then use **Add** to upload `skillsinator.zip`.
+   filter to **Skills**, then click **Add**, choose **Upload plugin**, and
+   pick `skillsinator.zip` (or drag it in). If you already have Skillsinator,
+   choose **Replace**.
 
 #### Or build the zip yourself
 
