@@ -24,6 +24,7 @@ Either way it asks before installing anything.
 
 ### Alternatives
 
+- To do the same from a side bar in VS Code, for Claude Code or any other agent the `skills` command supports, the [Skillsinator VS Code extension](https://github.com/owencorpening/oat-skillsinator) reviews each skill's files and shows its skills.sh security audits before a one-confirmation install.
 - To search, install and list skills from the terminal, for Claude Code or 70 other coding agents, the `skills` command (`npx skills`) does it directly and checks skills.sh security audits.
 - To search and install from inside an agent chat, the find-skills skill wraps that same command.
 - To browse a large catalog on a website, with one-click install through a desktop app, ClaudSkills offers that in its paid plan.
