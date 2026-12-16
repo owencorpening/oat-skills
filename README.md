@@ -37,12 +37,18 @@ See [docs/competitors.md](docs/competitors.md) for a sourced comparison.
 
 ### Install in claude.ai
 
+1. Download `skillsinator.zip` from the
+   [latest release](https://github.com/owencorpening/oat-skills/releases/latest).
+2. In claude.ai, open **Explore** in the sidebar, choose the **Plugins** tab,
+   filter to **Skills**, then use **Add** to upload `skillsinator.zip`.
+
+#### Or build the zip yourself
+
 1. Download this repo: on GitHub, **Code → Download ZIP**, then unzip it.
 2. Zip the `skills/skillsinator` folder, keeping the folder itself at the top
    of the zip. From the unzipped repo's `skills` folder:
    `zip -r skillsinator.zip skillsinator`
-3. In claude.ai, go to **Settings → Capabilities → Skills** and upload
-   `skillsinator.zip`.
+3. Upload `skillsinator.zip` the same way as in step 2 above.
 
 ### Install in Claude Code
 
