@@ -25,7 +25,7 @@ function review(folder, home, { cwd = home, env } = {}) {
     hooks: out["Hooks mentioned"],
   };
 }
-const HEADINGS = ["Frontmatter", "Size", "Files", "Files that can run code", "Downloads or installs mentioned", "Hooks mentioned"];
+const HEADINGS = ["Frontmatter", "Size", "Files", "Files that can run code", "Downloads or installs mentioned", "Hooks mentioned", "Lines that may try to steer the agent"];
 
 function setup(t) {
   const home = tempDir(t);

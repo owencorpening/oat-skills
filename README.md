@@ -11,7 +11,8 @@ find a skill) and pick from a numbered menu:
 1. **My skills**: see what you have
 2. **Find skills**: search for a skill by what you want it to do
 3. **Skill details**: what a skill does, and whether it runs scripts,
-   downloads programs or installs hooks, before you install it
+   downloads programs, installs hooks or has text that may try to steer
+   your agent, before you install it
 4. **Install a skill**: one yes, no commands to type
 
 Type `q` on any screen to quit.
@@ -61,6 +62,11 @@ npx skills add owencorpening/oat-skills --skill skillsinator --agent claude-code
 Then start a new Claude Code session and type `/skillsinator`.
 
 Claude Code mode needs Node.js and git.
+
+The check for text that may try to steer your agent looks for simple
+patterns. It can miss things and flag harmless lines, so finding nothing
+doesn't mean a skill is safe. It needs Node.js; without it, the review says
+the check was skipped.
 
 ## Tests
 
