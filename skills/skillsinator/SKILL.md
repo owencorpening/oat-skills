@@ -108,6 +108,8 @@ Mark any the user already has.
    then `skills/<name>`, then `plugin/skills/<name>`.
 3. Run `sh <this-skill-folder>/scripts/review.sh <skill-folder>`. It only
    reads files.
+   A file listed as `name -> place` is a link; the review doesn't look
+   behind it, so say so if it points outside the skill.
 4. Get the skills.sh security audit for the skill:
    - **Claude Code mode:** run
      `node <this-skill-folder>/scripts/audit.mjs <owner>/<repo> <name>`.

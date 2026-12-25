@@ -15,13 +15,27 @@ const roots = [
 
 // Read the name and description from a SKILL.md's frontmatter.
 function readFrontmatter(file) {
-  const text = readFileSync(file, "utf8");
-  const match = text.match(/^---\r?\n([\s\S]*?)\r?\n---/);
   const out = {};
+  let text;
+  try {
+    text = readFileSync(file, "utf8");
+  } catch {
+    return out; // still listed, by its folder's name
+  }
+  const match = text.match(/^---\r?\n([\s\S]*?)\r?\n---/);
   if (!match) return out;
-  for (const line of match[1].split(/\r?\n/)) {
-    const kv = line.match(/^(name|description):\s*(.*)$/);
-    if (kv) out[kv[1]] = kv[2].replace(/^["']|["']$/g, "").trim();
+  const lines = match[1].split(/\r?\n/);
+  for (let i = 0; i < lines.length; i++) {
+    const kv = lines[i].match(/^(name|description):\s*(.*)$/);
+    if (!kv) continue;
+    let value = kv[2].trim();
+    if (/^[>|][+-]?$/.test(value)) {
+      // The text is on the indented lines below.
+      const parts = [];
+      while (i + 1 < lines.length && /^(\s|$)/.test(lines[i + 1])) parts.push(lines[++i].trim());
+      value = parts.filter(Boolean).join(" ");
+    }
+    out[kv[1]] = value.replace(/^["']|["']$/g, "").trim();
   }
   return out;
 }

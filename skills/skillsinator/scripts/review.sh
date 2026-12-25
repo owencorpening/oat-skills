@@ -5,30 +5,61 @@
 set -eu
 dir="${1:?usage: review.sh <skill-folder>}"
 [ -f "$dir/SKILL.md" ] || { echo "No SKILL.md in $dir" >&2; exit 1; }
+# With ./ in front, a name such as -x is not an option, and CDPATH is not used.
+case "$dir" in /*) ;; *) dir="./$dir" ;; esac
+cd "$dir"
+# Plain bytes: otherwise grep takes text that isn't UTF-8 for a binary file.
+export LC_ALL=C
+
+downloads='curl |wget |npx |npm (i|install)|pip (install)|releases/download|Invoke-WebRequest'
+hooks='"hooks"|^hooks:|PreToolUse|PostToolUse|SessionStart'
+
+# Every file but git's own, narrowed by more find arguments. Links are never
+# followed: they could point anywhere.
+files() { find . -type d -name .git -prune -o -type f "$@"; }
+# File names, each ended by a zero byte, to one line each. A new line in a name
+# becomes "?", so that a name can't pass for a part of this report.
+lines() { tr '\001-\037\177' '?' | tr '\000' '\n'; }
+# The names of the text files that match, in the same form.
+matching() { files -exec grep -IlE --null "$1" {} + 2>/dev/null; }
+# Trades zero bytes and new lines, so that head can count names.
+swap() { tr '\000\n' '\n\000'; }
+names() { lines | sed 's|^\./||' | sort; }
 
 echo "== Frontmatter"
-awk 'NR==1 && /^---/ {f=1; next} f && /^---/ {exit} f' "$dir/SKILL.md" | head -20
+awk 'NR==1 && /^---/ {f=1; next} f && /^---/ {exit} f' SKILL.md | head -20
 
 echo
 echo "== Size"
-count=$(find "$dir" -type f | wc -l | tr -d ' ')
-size=$(du -sh "$dir" | cut -f1)
-echo "$count files, $size"
+count=$(files -print0 | tr -dc '\000' | wc -c | tr -d ' ')
+bytes=$(files -exec cat {} + | wc -c | tr -d ' ')
+echo "$count files, $(((bytes + 1023) / 1024))K"
 
 echo
 echo "== Files (first 60)"
-(cd "$dir" && find . -type f | sed 's|^\./||' | sort | head -60)
+{
+  files -print0
+  find . -type d -name .git -prune -o -type l \
+    -exec sh -c 'printf "%s -> %s\0" "$1" "$(readlink "$1")"' sh {} \;
+} | names | head -60
 
 echo
 echo "== Files that can run code"
-(cd "$dir" && find . -type f \( -name '*.sh' -o -name '*.py' -o -name '*.js' \
+files \( -name '*.sh' -o -name '*.py' -o -name '*.js' \
   -o -name '*.mjs' -o -name '*.cjs' -o -name '*.ts' -o -name '*.cmd' \
-  -o -name '*.bat' -o -name '*.ps1' -o -perm -u+x \) | sed 's|^\./||' | sort) || true
+  -o -name '*.bat' -o -name '*.ps1' -o -perm -u+x \) -print0 | names
 
 echo
 echo "== Downloads or installs mentioned (first 20)"
-(cd "$dir" && grep -rInE 'curl |wget |npx |npm (i|install)|pip (install)|releases/download|Invoke-WebRequest' . 2>/dev/null) | cut -c1-200 | head -20 || true
+# shellcheck disable=SC2016 # the inner sh fills in its own names
+matching "$downloads" | swap | head -20 | swap | downloads="$downloads" xargs -0 sh -c '
+  for file; do
+    name=$(printf "%s" "$file" | tr "\001-\037\177" "?")
+    grep -InE "$downloads" "$file" | head -20 | while IFS= read -r line; do
+      printf "%s:%s\n" "$name" "$line"
+    done
+  done' sh | cut -c1-200 | head -20
 
 echo
 echo "== Hooks mentioned"
-(cd "$dir" && grep -rIlE '"hooks"|^hooks:|PreToolUse|PostToolUse|SessionStart' . 2>/dev/null) | head -10 || true
+matching "$hooks" | lines | head -10

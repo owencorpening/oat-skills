@@ -61,3 +61,10 @@ npx skills add owencorpening/oat-skills --skill skillsinator --agent claude-code
 Then start a new Claude Code session and type `/skillsinator`.
 
 Claude Code mode needs Node.js and git.
+
+## Tests
+
+`npm test` checks the skill's scripts on made-up skills in temporary folders.
+It needs Node.js 24 and nothing else: no install, no network, and it never
+looks at your own skills. The tests are in `test/`, outside the skill, so
+they aren't installed with it.
