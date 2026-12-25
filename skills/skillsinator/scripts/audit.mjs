@@ -45,8 +45,22 @@ if (!res.ok) {
   process.exit(0);
 }
 
-const data = await res.json().catch(() => null);
-const audits = (Array.isArray(data?.audits) ? data.audits : []).map((a) => {
+// Neither case means "no audit", so both are errors.
+let data;
+try {
+  data = await res.json();
+} catch (e) {
+  if (e.name === "TimeoutError") {
+    console.log(JSON.stringify({ found: false, page, error: `could not reach skills.sh (${clean(e.message, 120)})` }));
+    process.exit(0);
+  }
+}
+if (!Array.isArray(data?.audits)) {
+  console.log(JSON.stringify({ found: false, page, error: "the answer from skills.sh could not be read" }));
+  process.exit(0);
+}
+
+const audits = data.audits.filter((a) => a && typeof a === "object").map((a) => {
   const status = clean(a.status, 20).toLowerCase();
   const risk = clean(a.riskLevel, 20).toUpperCase();
   return {
