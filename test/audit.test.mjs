@@ -42,14 +42,19 @@ test("the flagged rule: warn or fail, or a medium, high or critical risk", (t) =
 });
 
 test("not found: says there is no audit yet, which is not an error", (t) => {
-  const { status, out } = audit(t, { status: 404, body: "Not found" });
+  const { status, out } = audit(t, { status: 404, body: '{"error":"not_found","message":"No security audits found for this skill."}' });
   assert.equal(status, 0);
   assert.equal(out.found, false);
   assert.match(out.note, /no audit for this skill yet/);
   assert.equal(out.error, undefined);
-  const none = audit(t, answer([])).out;
-  assert.equal(none.found, false);
-  assert.equal(none.error, undefined);
+  assert.deepEqual(audit(t, answer([])).out, out);
+});
+
+test("a 404 that isn't skills.sh saying so is an error", (t) => {
+  for (const body of ["Not found", "", "{}", '{"error":"no such page"}']) {
+    const { out } = audit(t, { status: 404, body });
+    assert.deepEqual(out, { found: false, page: PAGE, error: "skills.sh answered 404" }, body);
+  }
 });
 
 test("no connection, and a server error", (t) => {
@@ -69,7 +74,7 @@ test("slow: gives up, before an answer and halfway through one", (t) => {
 });
 
 test("a broken answer is an error, not a skill without audits", (t) => {
-  for (const body of ["<html>oops", "", "null", "[]", "{}", '{"audits":"none"}']) {
+  for (const body of ["<html>oops", "", "null", "[]", "{}", '{"audits":"none"}', '{"audits":[null,7]}']) {
     const { status, out } = audit(t, { body });
     assert.equal(status, 0);
     assert.equal(out.found, false);

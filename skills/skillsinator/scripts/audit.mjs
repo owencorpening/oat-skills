@@ -33,32 +33,27 @@ try {
   process.exit(0);
 }
 
-if (res.status === 404) {
-  console.log(JSON.stringify({
-    found: false, page,
-    note: "skills.sh has no audit for this skill yet; it audits a skill after its first install",
-  }));
+const stop = (why) => {
+  console.log(JSON.stringify({ found: false, page, ...why }));
   process.exit(0);
-}
-if (!res.ok) {
-  console.log(JSON.stringify({ found: false, page, error: `skills.sh answered ${res.status}` }));
-  process.exit(0);
-}
+};
+const NO_AUDIT = { note: "skills.sh has no audit for this skill yet; it audits a skill after its first install" };
 
-// Neither case means "no audit", so both are errors.
+// "No audit yet" is only what skills.sh itself says: its "not_found", or an
+// empty list. A 404 of any other kind, or an answer without a list, is an
+// error: the audit may exist.
 let data;
 try {
   data = await res.json();
 } catch (e) {
   if (e.name === "TimeoutError") {
-    console.log(JSON.stringify({ found: false, page, error: `could not reach skills.sh (${clean(e.message, 120)})` }));
-    process.exit(0);
+    stop({ error: `could not reach skills.sh (${clean(e.message, 120)})` });
   }
 }
-if (!Array.isArray(data?.audits)) {
-  console.log(JSON.stringify({ found: false, page, error: "the answer from skills.sh could not be read" }));
-  process.exit(0);
-}
+if (res.status === 404 && data?.error === "not_found") stop(NO_AUDIT);
+if (!res.ok) stop({ error: `skills.sh answered ${res.status}` });
+if (!Array.isArray(data?.audits)) stop({ error: "the answer from skills.sh could not be read" });
+if (!data.audits.length) stop(NO_AUDIT);
 
 const audits = data.audits.filter((a) => a && typeof a === "object").map((a) => {
   const status = clean(a.status, 20).toLowerCase();
@@ -74,8 +69,10 @@ const audits = data.audits.filter((a) => a && typeof a === "object").map((a) => 
   };
 });
 
+if (!audits.length) stop({ error: "the answer from skills.sh could not be read" });
+
 console.log(JSON.stringify({
-  found: audits.length > 0,
+  found: true,
   page,
   flagged: audits.filter((a) => a.flagged).map((a) => a.provider),
   audits,

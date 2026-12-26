@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
-import { cpSync, existsSync, mkdirSync, readdirSync, statSync, symlinkSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import { chmodSync, cpSync, existsSync, mkdirSync, readdirSync, statSync, symlinkSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
+import { CASES } from "./review-cases.mjs";
 import { run, script, skillMd, tempDir, write } from "./helpers.mjs";
 
 // Runs the review and splits its report at the "== " headings.
@@ -23,9 +25,10 @@ function review(folder, home, { cwd = home, env } = {}) {
     code: out["Files that can run code"].toSorted(),
     downloads: out["Downloads or installs mentioned"],
     hooks: out["Hooks mentioned"],
+    unread: out["Not read, so not checked"].toSorted(),
   };
 }
-const HEADINGS = ["Frontmatter", "Size", "Files", "Files that can run code", "Downloads or installs mentioned", "Hooks mentioned", "Lines that may try to steer the agent"];
+const HEADINGS = ["Frontmatter", "Size", "Files", "Files that can run code", "Downloads or installs mentioned", "Hooks mentioned", "Not read, so not checked", "Lines that may try to steer the agent"];
 
 function setup(t) {
   const home = tempDir(t);
@@ -147,6 +150,49 @@ test("long lists are cut, and the count still says how many there are", (t) => {
   assert.equal(r.hooks.length, 10);
   assert.equal(r.downloads.length, 20);
   for (const line of r.downloads) assert.ok(line.length <= 200);
+});
+
+test("what the review finds, case by case (review-cases.mjs)", (t) => {
+  const home = tempDir(t);
+  CASES.forEach((c, i) => {
+    const dir = join(home, `case-${i}`);
+    write(join(dir, "SKILL.md"), skillMd("sample"));
+    write(join(dir, c.file), c.content, c.mode ?? 0o644);
+    const r = review(dir, home);
+    const found = [["code", r.code], ["download", r.downloads], ["hook", r.hooks]].filter(([, l]) => l.length).map(([k]) => k);
+    assert.deepEqual(found, c.skill ?? c.extension, c.what);
+    assert.equal(c.skill === undefined, c.why === undefined, `${c.what}: a difference needs its reason`);
+  });
+});
+
+// Alpine Linux and small systems. Its grep knows fewer options.
+const busybox = spawnSync("busybox", ["true"]).status === 0;
+test("with BusyBox's tools, the answers are the same", { skip: !busybox && "BusyBox isn't installed" }, (t) => {
+  const { home, dir } = setup(t);
+  write(join(dir, "a.rb"), "curl\tx\n");
+  write(join(dir, "b.json"), '{"hooks"\n:{}}\n');
+  const bin = join(home, "bin");
+  mkdirSync(bin);
+  const which = run("sh", ["-c", "command -v busybox"], { home }).stdout.trim();
+  for (const tool of ["awk", "cat", "cut", "dirname", "find", "grep", "head", "readlink", "sed", "sh", "sort", "tr", "wc", "xargs"]) symlinkSync(which, join(bin, tool));
+  const r = review(dir, home, { env: { PATH: `${bin}:${process.env.PATH}` } });
+  assert.deepEqual(r, review(dir, home));
+  assert.deepEqual([r.code, r.downloads, r.hooks], [["a.rb"], ["./a.rb:1:curl\tx"], ["./b.json"]]);
+});
+
+test("what it can't read is named", { skip: process.getuid?.() === 0 }, (t) => {
+  const { home, dir } = setup(t);
+  chmodSync(write(join(dir, "a.sh"), "curl x\n"), 0o000);
+  write(join(dir, "locked", "b.sh"), "curl x\n");
+  chmodSync(join(dir, "locked"), 0o000);
+  symlinkSync("SKILL.md", join(dir, "link"));
+  const r = review(dir, home);
+  assert.deepEqual(r.files, ["SKILL.md", "a.sh", "link -> SKILL.md"]);
+  assert.deepEqual(r.unread, ["a.sh", "locked/"]);
+  assert.deepEqual([r.code, r.downloads], [["a.sh"], []]);
+  chmodSync(join(dir, "a.sh"), 0o644);
+  chmodSync(join(dir, "locked"), 0o755);
+  assert.deepEqual(review(dir, home).unread, []);
 });
 
 test("no folder given, or no SKILL.md in it", (t) => {

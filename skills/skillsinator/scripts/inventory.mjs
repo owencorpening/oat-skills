@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // Skillsinator inventory: lists the Claude skills installed on this machine.
-// Looks in the user-level folder (~/.claude/skills) and the current project's
-// .claude/skills folder. Prints JSON so Claude can show it as a menu.
+// Looks in the user-level folder (~/.claude/skills, or skills in
+// CLAUDE_CONFIG_DIR when that is set, as Claude Code does) and the current
+// project's .claude/skills folder. Prints JSON so Claude can show it as a menu.
 // Read-only: it never changes or deletes anything.
 
 import { readdirSync, readFileSync, statSync, existsSync } from "node:fs";
@@ -9,7 +10,7 @@ import { join } from "node:path";
 import { homedir } from "node:os";
 
 const roots = [
-  { scope: "user", dir: join(homedir(), ".claude", "skills") },
+  { scope: "user", dir: join(process.env.CLAUDE_CONFIG_DIR || join(homedir(), ".claude"), "skills") },
   { scope: "project", dir: join(process.cwd(), ".claude", "skills") },
 ];
 

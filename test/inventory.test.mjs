@@ -16,8 +16,8 @@ function setup(t) {
     dir, home, project,
     user: join(home, ".claude", "skills"),
     own: join(project, ".claude", "skills"),
-    list() {
-      const r = run(process.execPath, [script("inventory.mjs")], { home, cwd: project });
+    list(env) {
+      const r = run(process.execPath, [script("inventory.mjs")], { home, cwd: project, env });
       assert.equal(r.status, 0, r.stderr);
       const out = JSON.parse(r.stdout);
       assert.equal(out.count, out.skills.length);
@@ -44,6 +44,16 @@ test("name, description, scope and path, sorted by scope and name", (t) => {
     { scope: "user", name: "alpha", description: "Made up.", path: join(s.user, "alpha") },
     { scope: "user", name: "zeta", description: "Quoted: text", path: join(s.user, "zeta") },
   ]);
+});
+
+test("CLAUDE_CONFIG_DIR is used instead of ~/.claude when it is set", (t) => {
+  const s = setup(t);
+  const other = join(s.dir, "other config");
+  write(join(s.user, "usual", "SKILL.md"), skillMd("usual"));
+  write(join(s.own, "here", "SKILL.md"), skillMd("here"));
+  write(join(other, "skills", "moved", "SKILL.md"), skillMd("moved"));
+  assert.deepEqual(names(s.list({ CLAUDE_CONFIG_DIR: other })), ["here", "moved"]);
+  assert.deepEqual(names(s.list({ CLAUDE_CONFIG_DIR: "" })), ["here", "usual"]);
 });
 
 test("broken frontmatter: the folder's name stands in", (t) => {
