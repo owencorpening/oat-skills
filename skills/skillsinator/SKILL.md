@@ -53,7 +53,11 @@ in steps 1 and 2 with the picker instead of a numbered list. It scrolls,
 filters and sorts on its own, so it handles long lists.
 
 1. Read `<this-skill-folder>/assets/picker.html`.
-2. Replace `__SKILLS_JSON__` with a JSON array of skills, one object each:
+2. Replace `__MORE_PROMPT__` with a JSON string such as
+   `"Skillsinator: load more results for design"` when there are more
+   results than you showed, or `""` when there are none. Do this before
+   step 3, so a skill's text that holds this word is left as it is.
+3. Replace `__SKILLS_JSON__` with a JSON array of skills, one object each:
    `{"name", "repo" (owner/repo, or "" if unknown), "description" (one
    line), "installs" (number or null), "installed" (true/false), "flags"
    (list such as "scripts", "downloads a program", "hooks", "may steer the agent",
@@ -61,11 +65,8 @@ filters and sorts on its own, so it handles long lists.
    reviewed)}`. Only include what you actually know; leave the rest null or
    empty rather than guessing. Write every `<` inside the JSON as `\u003c`
    (the six characters backslash, u, 0, 0, 3, c), so text from a skill's
-   repo can never close the `<script>` block.
-3. Replace `__MORE_PROMPT__` with a JSON string such as
-   `"Skillsinator: load more results for design"` when there are more
-   results than you showed, or `""` when there are none. Escape `<` the
-   same way here.
+   repo can never close the `<script>` block. Escape `<` the same way in
+   step 2.
 4. Show it with the drawing tool. Use at most 50 skills per panel; "Load
    more" asks you for the next batch, and you show a new panel with them.
 
