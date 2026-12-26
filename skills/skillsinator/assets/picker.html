@@ -6,9 +6,14 @@
 .sk-badge{display:inline-block;font-size:11px;padding:2px 8px;border-radius:var(--radius);margin-left:6px;vertical-align:1px}
 .sk-ok{background:var(--bg-success);color:var(--text-success)}
 .sk-warn{background:var(--bg-warning);color:var(--text-warning)}
+.sk-top{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 12px}
+.sk-top input{flex:1 1 200px;min-width:0}
+.sk-cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:16px}
+.sk-row,#detail{overflow-wrap:anywhere}
+@media (max-width:560px){.sk-top input{flex-basis:100%}.sk-cols{grid-template-columns:minmax(0,1fr)}#list{max-height:260px!important}}
 </style>
-<div style="display:flex;gap:8px;align-items:center;margin:0 0 12px">
-  <input id="q" type="search" placeholder="Filter by name, author or purpose" style="flex:1" aria-label="Filter skills">
+<div class="sk-top">
+  <input id="q" type="search" placeholder="Filter by name, author or purpose" aria-label="Filter skills">
   <select id="show" aria-label="Show">
     <option value="all">All</option>
     <option value="installed">Installed</option>
@@ -19,41 +24,64 @@
     <option value="installs">Most installs</option>
   </select>
 </div>
-<div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:16px">
+<div class="sk-cols">
   <div>
-    <div id="count" style="font-size:13px;color:var(--text-secondary);margin:0 0 6px"></div>
+    <div id="count" role="status" style="font-size:13px;color:var(--text-secondary);margin:0 0 6px"></div>
     <div id="list" role="listbox" aria-label="Skills" style="max-height:380px;overflow-y:auto;border:0.5px solid var(--border);border-radius:var(--radius)"></div>
     <div style="display:flex;gap:8px;margin-top:8px">
       <button id="more" style="display:none">Load more ↗</button>
       <button id="quit">Quit ↗</button>
     </div>
   </div>
-  <div id="detail" style="background:var(--surface-2);border:0.5px solid var(--border);border-radius:12px;padding:1rem 1.25rem;min-height:200px"></div>
+  <div id="detail" role="region" aria-label="Skill details" style="background:var(--surface-2);border:0.5px solid var(--border);border-radius:12px;padding:1rem 1.25rem;min-height:200px"></div>
 </div>
 <script>
 const SKILLS = __SKILLS_JSON__;
 const MORE_PROMPT = __MORE_PROMPT__;
 const $ = id => document.getElementById(id);
 let selected = null;
-const fmt = n => n == null ? "" : n >= 1e6 ? (Math.round(n/1e5)/10) + "M installs" : n >= 1e3 ? Math.round(n/1e3) + "K installs" : n + " installs";
+const fmt = n => n >= 999500 ? (Math.round(n/1e5)/10) + "M installs" : n >= 1e3 ? Math.round(n/1e3) + "K installs" : n === 1 ? "1 install" : n + " installs";
+const installs = s => Number.isFinite(s.installs) ? s.installs : 0;
+// The buttons put a stranger's name and repo into the user's own message, so
+// only a plain name and owner/repo go in, never a sentence.
+const plain = s => /^[\p{L}\p{N}][\p{L}\p{N}\p{M}_.:-]{0,63}$/u.test(s.name ?? "") && /^[\w.-]{1,100}\/[\w.-]{1,100}$/.test(s.repo ?? "");
 function el(tag, text, style){const e=document.createElement(tag); if(text!=null) e.textContent=String(text); if(style) e.style.cssText=style; return e;}
+// A bdi keeps right-to-left marks in a stranger's text from turning what follows it around.
+function own(tag, text, style){const e=el(tag, null, style); e.append(el("bdi", text)); return e;}
+// The list is one Tab stop; the arrow keys, Home and End move inside it.
+const options = () => [...$("list").querySelectorAll("[role=option]")];
+function stopAt(row){ for(const r of options()) r.tabIndex = r===row ? 0 : -1; }
+function choose(s, row){
+  selected = s;
+  for(const r of options()) r.setAttribute("aria-selected", r===row ? "true":"false");
+  stopAt(row); detail();
+}
+$("list").onkeydown = e => {
+  const all = options(), at = all.indexOf(document.activeElement);
+  const to = {ArrowDown:at+1, ArrowUp:at-1, Home:0, End:all.length-1}[e.key];
+  if(at<0 || to===undefined) return;
+  e.preventDefault();
+  const row = all[Math.max(0, Math.min(all.length-1, to))];
+  stopAt(row); row.focus();
+};
 function view(){
   const q = $("q").value.trim().toLowerCase(), show = $("show").value, sort = $("sort").value;
   let rows = SKILLS.filter(s => (show==="all" || (show==="installed") === !!s.installed) &&
     (!q || ((s.name||"")+" "+(s.repo||"")+" "+(s.description||"")).toLowerCase().includes(q)));
-  rows.sort((a,b) => sort==="installs" ? (b.installs||0)-(a.installs||0) || String(a.name).localeCompare(String(b.name)) : String(a.name).localeCompare(String(b.name)));
-  $("count").textContent = rows.length + " of " + SKILLS.length + " skills";
+  rows.sort((a,b) => (sort==="installs" ? installs(b)-installs(a) : 0) || String(a.name??"").localeCompare(String(b.name??"")));
+  $("count").textContent = rows.length + " of " + SKILLS.length + (SKILLS.length===1 ? " skill" : " skills");
   const list = $("list"); list.replaceChildren();
-  if(!rows.length){ list.append(el("div","No skills match. Clear the filter or ask Claude to search for more.","padding:12px;font-size:13px;color:var(--text-secondary)")); }
+  if(!rows.length){ list.append(el("div",SKILLS.length ? "No skills match. Clear the filter or ask Claude to search for more." : "No skills to show.","padding:12px;font-size:13px;color:var(--text-secondary)")); }
   for(const s of rows){
     const b = el("button"); b.className="sk-row"; b.setAttribute("role","option");
     b.setAttribute("aria-selected", s===selected ? "true":"false");
-    const top = el("div", s.name, "font-size:14px;font-weight:500");
+    const top = own("div", s.name, "font-size:14px;font-weight:500");
     if(s.installed){const t=el("span","Installed"); t.className="sk-badge sk-ok"; top.append(t);}
     b.append(top, el("div", s.repo || "", "font-size:12px;color:var(--text-secondary);font-family:var(--font-mono)"));
-    b.onclick = () => { selected = s; view(); };
+    b.onclick = () => choose(s, b);
     list.append(b);
   }
+  const all = options(); stopAt(all[rows.indexOf(selected)] || all[0]);
   detail();
 }
 function detail(){
@@ -61,15 +89,18 @@ function detail(){
   const s = selected;
   if(!s){ d.append(el("div","Pick a skill to see its details.","font-size:14px;color:var(--text-secondary)")); return; }
   d.append(el("div", s.name, "font-size:18px;font-weight:500"));
-  d.append(el("div", (s.repo || "") + (s.installs ? " · " + fmt(s.installs) : ""), "font-size:13px;color:var(--text-secondary);margin:2px 0 10px"));
+  const from = own("div", s.repo || "", "font-size:13px;color:var(--text-secondary);margin:2px 0 10px");
+  if(installs(s)) from.append((s.repo ? " · " : "") + fmt(s.installs));
+  d.append(from);
   d.append(el("p", s.description || "", "font-size:14px;line-height:1.6;margin:0 0 12px"));
   const f = el("div","", "margin:0 0 14px");
   const flags = Array.isArray(s.flags) ? s.flags : [];
-  if(flags.length){ for(const x of flags){const t=el("span","Has "+x); t.className="sk-badge sk-warn"; t.style.marginLeft="0"; t.style.marginRight="6px"; f.append(t);} }
+  if(flags.length){ for(const x of flags){const w=String(x), t=el("span",w.charAt(0).toUpperCase()+w.slice(1)); t.className="sk-badge sk-warn"; t.style.marginLeft="0"; t.style.marginRight="6px"; f.append(t);} }
   else f.append(el("span","Not reviewed yet. Review checks the files.","font-size:13px;color:var(--text-secondary)"));
   d.append(f);
   const btns = el("div","", "display:flex;gap:8px;flex-wrap:wrap");
-  if(s.repo){
+  if(s.repo && !plain(s)) btns.append(el("div","This name or repo isn't written like a skill's usually is, so there are no buttons for it. Ask Claude about it.","font-size:13px;color:var(--text-secondary)"));
+  else if(s.repo){
     const r = el("button","Review files ↗"); r.onclick = () => sendPrompt("Skillsinator: review the " + s.name + " skill from " + s.repo);
     btns.append(r);
     if(!s.installed){ const i = el("button","Install ↗"); i.onclick = () => sendPrompt("Skillsinator: review and install the " + s.name + " skill from " + s.repo); btns.append(i); }
