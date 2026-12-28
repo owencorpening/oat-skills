@@ -13,6 +13,10 @@ export const CASES = [
   { what: "a file `tool`, marked executable", file: "tool", content: "x\n", mode: 0o755, extension: code },
   { what: "a file `tool`, executable for its group only", file: "tool", content: "x\n", mode: 0o654, extension: code },
   { what: "a file `tool`, not marked", file: "tool", content: "x\n", extension: none },
+  { what: "a script `tool`, known by its #!", file: "tool", content: "#!/bin/sh\n", extension: code },
+  { what: "a Linux program `tool`", file: "tool", content: "\x7fELF\x02\0\0x", extension: code },
+  { what: "a Windows program `tool`", file: "tool", content: "MZ\x01\0\0x", extension: code },
+  { what: "a text `tool` that starts with MZ", file: "tool", content: "MZ is short\n", extension: none },
   { what: "files that only look alike: `a.pyx`", file: "a.pyx", content: "x\n", extension: none },
   { what: "a file with only an ending: `.sh`", file: ".sh", content: "x\n", extension: none },
 
