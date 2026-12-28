@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
-import { spawn, spawnSync } from "node:child_process";
-import { once } from "node:events";
-import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, statSync, symlinkSync } from "node:fs";
+import { execFile, spawnSync } from "node:child_process";
+import { closeSync, constants, cpSync, existsSync, mkdirSync, openSync, readdirSync, readFileSync, statSync, symlinkSync } from "node:fs";
 import { delimiter, join } from "node:path";
 import { test } from "node:test";
 import { CASES } from "./review-cases.mjs";
@@ -9,7 +8,9 @@ import { link, lock, mayReadAll, run, script, shPath, skillMd, tempDir, TOOLS, t
 
 // Runs the review and splits its report at the "== " headings.
 function review(folder, home, { cwd = home, env } = {}) {
-  const r = run("sh", [script("review.sh"), folder], { home, cwd, env });
+  return parts(run("sh", [script("review.sh"), folder], { home, cwd, env }));
+}
+function parts(r) {
   assert.equal(r.status, 0, r.stderr);
   assert.equal(r.stderr, "");
   const out = {};
@@ -30,6 +31,12 @@ function review(folder, home, { cwd = home, env } = {}) {
   };
 }
 const HEADINGS = ["Frontmatter", "Size", "Files", "Files that can run code", "Downloads or installs mentioned", "Hooks mentioned", "Not read, so not checked", "Lines that may try to steer the agent"];
+
+// Like run, without waiting for one before the next.
+const runLater = (command, args, home) => new Promise((done) => {
+  execFile(command, args, { cwd: home, timeout: 30000, env: { PATH: process.env.PATH, HOME: home, USERPROFILE: home } },
+    (e, stdout, stderr) => done({ status: e ? e.code ?? 1 : 0, stdout, stderr }));
+});
 
 function setup(t) {
   const home = tempDir(t);
@@ -155,18 +162,24 @@ test("long lists are cut, and the count still says how many there are", (t) => {
   for (const line of r.downloads) assert.ok(line.length <= 200);
 });
 
-test("what the review finds, case by case (review-cases.mjs)", (t) => {
+test("what the review finds, case by case (review-cases.mjs)", async (t) => {
   const home = tempDir(t);
-  CASES.forEach((c, i) => {
-    if (windows && c.mode) return; // no such mark there
-    const dir = join(home, `case-${i}`);
-    write(join(dir, "SKILL.md"), skillMd("sample"));
-    write(join(dir, c.file), c.content, c.mode ?? 0o644);
-    const r = review(dir, home);
-    const found = [["code", r.code], ["download", r.downloads], ["hook", r.hooks]].filter(([, l]) => l.length).map(([k]) => k);
-    assert.deepEqual(found, (windows && c.windows) || (c.skill ?? c.extension), c.what);
-    assert.equal(c.skill === undefined, c.why === undefined, `${c.what}: a difference needs its reason`);
-  });
+  const todo = [...CASES.entries()];
+  const work = async () => {
+    for (let next; (next = todo.shift());) {
+      const [i, c] = next;
+      if (windows && c.mode) continue; // no such mark there
+      const dir = join(home, `case-${i}`);
+      write(join(dir, "SKILL.md"), skillMd("sample"));
+      write(join(dir, c.file), c.content, c.mode ?? 0o644);
+      const r = parts(await runLater("sh", [script("review.sh"), dir], home));
+      const found = [["code", r.code], ["download", r.downloads], ["hook", r.hooks]].filter(([, l]) => l.length).map(([k]) => k);
+      assert.deepEqual(found, (windows && c.windows) || (c.skill ?? c.extension), c.what);
+      assert.equal(c.skill === undefined, c.why === undefined, `${c.what}: a difference needs its reason`);
+    }
+  };
+  // A few at a time: starting programs is slow on Windows.
+  await Promise.all([work(), work(), work(), work()]);
 });
 
 // Alpine Linux and small systems. Its grep knows fewer options.
@@ -199,15 +212,13 @@ test("what it can't read is named", { skip: mayReadAll }, (t) => {
 });
 
 // The usual way a file can't be read on Windows. An administrator can't either.
-test("a file that another program holds open is named", { skip: !windows && "only Windows has this" }, async (t) => {
+test("a file that another program holds open is named", { skip: !windows && "only Windows has this" }, (t) => {
   const { home, dir } = setup(t);
   const file = write(join(dir, "a.sh"), "curl x\n");
-  const holder = spawn("powershell", ["-NoProfile", "-Command", `$ErrorActionPreference = 'Stop'; $f = [IO.File]::Open('${file}', 'Open', 'Read', 'None'); 'held'; Start-Sleep 60`]);
-  t.after(() => { holder.kill(); return once(holder, "close"); });
-  let said = "";
-  for (const from of [holder.stdout, holder.stderr]) from.on("data", (d) => { said += d; });
-  while (!said.includes("held") && holder.exitCode === null) await new Promise((done) => setTimeout(done, 100));
-  assert.throws(() => readFileSync(file), { code: "EBUSY" }, said);
+  const EXLOCK = 0x10000000; // libuv's own flag: nobody else may open it
+  const held = openSync(file, constants.O_RDONLY | EXLOCK);
+  t.after(() => closeSync(held));
+  assert.throws(() => readFileSync(file), { code: "EBUSY" });
   const r = review(dir, home);
   assert.deepEqual([r.unread, r.downloads], [["a.sh"], []]);
 });
