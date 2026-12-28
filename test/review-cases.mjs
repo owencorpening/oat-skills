@@ -1,7 +1,9 @@
 // Made-up skills, one file each beside a plain SKILL.md, and what a review
 // should flag. `extension` is what the VS Code extension answers
 // (src/review.js in oat-skillsinator, 2026-12-25). The skill must answer the
-// same, unless `skill` says otherwise and `why` gives the reason.
+// same, unless `skill` says otherwise and `why` gives the reason. `windows` is
+// what Git Bash makes of it: there find takes a file that starts with MZ, #! or
+// a colon for a program.
 const none = [];
 const code = ["code"], download = ["download"], hook = ["hook"];
 const text = (what, line, extension, more) => ({ what: what ?? `\`${line.replaceAll("\t", "<tab>")}\``, file: "notes.md", content: `First.\n${line}\nLast.\n`, extension, ...more });
@@ -16,7 +18,7 @@ export const CASES = [
   { what: "a script `tool`, known by its #!", file: "tool", content: "#!/bin/sh\n", extension: code },
   { what: "a Linux program `tool`", file: "tool", content: "\x7fELF\x02\0\0x", extension: code },
   { what: "a Windows program `tool`", file: "tool", content: "MZ\x01\0\0x", extension: code },
-  { what: "a text `tool` that starts with MZ", file: "tool", content: "MZ is short\n", extension: none },
+  { what: "a text `tool` that starts with MZ", file: "tool", content: "MZ is short\n", extension: none, windows: code },
   { what: "files that only look alike: `a.pyx`", file: "a.pyx", content: "x\n", extension: none },
   { what: "a file with only an ending: `.sh`", file: ".sh", content: "x\n", extension: none },
 

@@ -49,20 +49,29 @@ text_only() {
       if [ $zeros -eq 0 ]; then printf "%s\0" "$file"; fi
     done' sh 2>/dev/null
 }
-# The names of the text files that match, of any size, in the same form.
-# Usage: matching <pattern> [more grep options]
-matching() {
+# The names of the files that match, of any size, in the same form.
+# Usage: containing <pattern> [more grep options]
+containing() {
   pattern=$1; shift
-  # One grep for each file: not every grep can end names with a zero byte.
-  files -exec grep -aqE "$@" -e "$pattern" {} \; -print0 2>/dev/null | text_only
+  if [ "$batches" = yes ]; then
+    files -exec grep --null -alE "$@" -e "$pattern" {} + 2>/dev/null || true
+  else
+    files -exec grep -aqE "$@" -e "$pattern" {} \; -print0 2>/dev/null
+  fi
 }
+# Whether grep can end names with a zero byte. BusyBox's can't, so there it is
+# one grep for each file. That is slow, most of all on Windows.
+batches=
+if [ "$(echo x | grep --null -l x 2>/dev/null | tr -dc '\000' | wc -c)" -eq 1 ]; then batches=yes; fi
+# The same, for text files only.
+matching() { containing "$@" | text_only; }
 # Trades zero bytes and new lines, so that head can count names.
 swap() { tr '\000\n' '\n\000'; }
 names() { lines | sed 's|^\./||' | sort -u; }
 
 # The tools are there, but do they work? Windows has a "find" of its own that
 # does something else. This file has both kinds of words, so it must be found.
-works=$(cd "$here" && { matching "$downloads" -i | names; matching "$hooks" | names; })
+works=$(cd "$here" && { matching "$downloads" -i | names; matching "$hooks" | names; } 2>/dev/null) || works=
 case "$works" in
   *review.sh*review.sh*) ;;
   *) stop "find, grep or another tool here doesn't work as expected" ;;
@@ -98,7 +107,7 @@ done
   # Without an ending or a mark: a script (#!), a Linux or a Windows program.
   # Windows has no such mark, and there Git leaves it out.
   # shellcheck disable=SC2016 # the inner sh fills in its own names
-  files -exec sh -c '
+  containing '^(#!|MZ|.ELF)' | xargs -0 sh -c '
     elf=$(printf "\177ELF")
     for file; do
       case $(head -c 4 <"$file") in
@@ -107,7 +116,7 @@ done
           zeros=$(head -c 8000 <"$file" | tr -dc "\000" | wc -c)
           if [ $zeros -ne 0 ]; then printf "%s\0" "$file"; fi ;;
       esac
-    done' sh {} + || true
+    done' sh
 } 2>/dev/null | names
 
 echo

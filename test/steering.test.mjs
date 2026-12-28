@@ -159,7 +159,7 @@ test("without Node, or with one that fails, the rest of the review still runs an
 });
 
 test("a folder it may not read is named", (t) => {
-  if (mayReadAll) return t.skip("root may read everything");
+  if (mayReadAll) return t.skip(mayReadAll);
   const dir = join(tempDir(t), "s");
   write(join(dir, "locked", "x.md"), BAD);
   lock(join(dir, "locked"));

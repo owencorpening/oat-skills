@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
-import { spawnSync } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
+import { once } from "node:events";
 import { cpSync, existsSync, mkdirSync, readdirSync, statSync, symlinkSync } from "node:fs";
 import { delimiter, join } from "node:path";
 import { test } from "node:test";
@@ -163,7 +164,7 @@ test("what the review finds, case by case (review-cases.mjs)", (t) => {
     write(join(dir, c.file), c.content, c.mode ?? 0o644);
     const r = review(dir, home);
     const found = [["code", r.code], ["download", r.downloads], ["hook", r.hooks]].filter(([, l]) => l.length).map(([k]) => k);
-    assert.deepEqual(found, c.skill ?? c.extension, c.what);
+    assert.deepEqual(found, (windows && c.windows) || (c.skill ?? c.extension), c.what);
     assert.equal(c.skill === undefined, c.why === undefined, `${c.what}: a difference needs its reason`);
   });
 });
@@ -195,6 +196,17 @@ test("what it can't read is named", { skip: mayReadAll }, (t) => {
   unlock(join(dir, "a.sh"), 0o644);
   unlock(join(dir, "locked"), 0o755);
   assert.deepEqual(review(dir, home).unread, []);
+});
+
+// The usual way a file can't be read on Windows. An administrator can't either.
+test("a file that another program holds open is named", { skip: !windows && "only Windows has this" }, async (t) => {
+  const { home, dir } = setup(t);
+  const file = write(join(dir, "a.sh"), "curl x\n");
+  const holder = spawn("powershell", ["-NoProfile", "-Command", `$f = [IO.File]::Open('${file}', 'Open', 'Read', 'None'); 'held'; Start-Sleep 60`]);
+  t.after(() => { holder.kill(); return once(holder, "close"); });
+  await once(holder.stdout, "data");
+  const r = review(dir, home);
+  assert.deepEqual([r.unread, r.downloads], [["a.sh"], []]);
 });
 
 // Every one of these would leave a part of the report empty, as if the skill had nothing to flag.

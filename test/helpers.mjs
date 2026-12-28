@@ -1,7 +1,7 @@
 // Shared by the tests: temporary folders and running a script with HOME set to
 // one of them, so no test can reach the real skills on this computer.
 import { spawnSync } from "node:child_process";
-import { chmodSync, mkdirSync, mkdtempSync, realpathSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { delimiter, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -56,8 +56,21 @@ function icacls(...args) {
   const r = spawnSync("icacls", args, { encoding: "utf8" });
   if (r.status !== 0) throw new Error(`icacls: ${r.error ?? r.stdout + r.stderr}`);
 }
-// Root may read everything, so locking does nothing.
-export const mayReadAll = process.getuid?.() === 0;
+// Root may read everything, so locking does nothing. The same goes for an
+// administrator on Windows in a program that Git Bash started.
+export const mayReadAll = (() => {
+  const dir = mkdtempSync(join(tmpdir(), "oat-skills-test-"));
+  try {
+    readFileSync(lock(write(join(dir, "x"), "x")));
+    return "this user may read everything";
+  } catch (e) {
+    if (!["EACCES", "EPERM"].includes(e.code)) throw e;
+    return false;
+  } finally {
+    unlock(join(dir, "x"), 0o600);
+    rmSync(dir, { recursive: true, force: true });
+  }
+})();
 
 // The programs the review uses.
 export const TOOLS = ["awk", "cat", "cut", "find", "grep", "head", "ls", "readlink", "sed", "sh", "sort", "tr", "wc", "xargs"];
