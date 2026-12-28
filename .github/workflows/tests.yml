@@ -25,4 +25,7 @@ jobs:
         with:
           node-version: 24
       # Nothing to install: plain Node and sh.
+      - if: runner.os == 'Windows'
+        shell: pwsh
+        run: node probe.mjs; echo GITBASH; & 'C:\Program Files\Git\bin\bash.exe' -c 'node probe.mjs'; exit 1
       - run: npm test
