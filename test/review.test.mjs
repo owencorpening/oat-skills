@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";
 import { once } from "node:events";
-import { cpSync, existsSync, mkdirSync, readdirSync, statSync, symlinkSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, statSync, symlinkSync } from "node:fs";
 import { delimiter, join } from "node:path";
 import { test } from "node:test";
 import { CASES } from "./review-cases.mjs";
@@ -202,9 +202,12 @@ test("what it can't read is named", { skip: mayReadAll }, (t) => {
 test("a file that another program holds open is named", { skip: !windows && "only Windows has this" }, async (t) => {
   const { home, dir } = setup(t);
   const file = write(join(dir, "a.sh"), "curl x\n");
-  const holder = spawn("powershell", ["-NoProfile", "-Command", `$f = [IO.File]::Open('${file}', 'Open', 'Read', 'None'); 'held'; Start-Sleep 60`]);
+  const holder = spawn("powershell", ["-NoProfile", "-Command", `$ErrorActionPreference = 'Stop'; $f = [IO.File]::Open('${file}', 'Open', 'Read', 'None'); 'held'; Start-Sleep 60`]);
   t.after(() => { holder.kill(); return once(holder, "close"); });
-  await once(holder.stdout, "data");
+  let said = "";
+  for (const from of [holder.stdout, holder.stderr]) from.on("data", (d) => { said += d; });
+  while (!said.includes("held") && holder.exitCode === null) await new Promise((done) => setTimeout(done, 100));
+  assert.throws(() => readFileSync(file), { code: "EBUSY" }, said);
   const r = review(dir, home);
   assert.deepEqual([r.unread, r.downloads], [["a.sh"], []]);
 });
