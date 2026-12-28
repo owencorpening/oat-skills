@@ -4,7 +4,7 @@ import { closeSync, constants, cpSync, existsSync, mkdirSync, openSync, readdirS
 import { delimiter, join } from "node:path";
 import { test } from "node:test";
 import { CASES } from "./review-cases.mjs";
-import { link, lock, mayReadAll, run, script, shPath, skillMd, tempDir, TOOLS, toolsOnly, unlock, windows, write } from "./helpers.mjs";
+import { link, lock, run, script, shMayReadAll, shPath, skillMd, tempDir, TOOLS, toolsOnly, unlock, windows, write } from "./helpers.mjs";
 
 // Runs the review and splits its report at the "== " headings.
 function review(folder, home, { cwd = home, env } = {}) {
@@ -197,7 +197,7 @@ test("with BusyBox's tools, the answers are the same", { skip: !busybox && "Busy
   assert.deepEqual([r.code, r.downloads, r.hooks], [["a.rb"], ["./a.rb:1:curl\tx"], ["./b.json"]]);
 });
 
-test("what it can't read is named", { skip: mayReadAll }, (t) => {
+test("what it can't read is named", { skip: shMayReadAll }, (t) => {
   const { home, dir } = setup(t);
   lock(write(join(dir, "a.sh"), "curl x\n"));
   write(join(dir, "locked", "b.sh"), "curl x\n");
@@ -216,7 +216,7 @@ test("a file that another program holds open is named", { skip: !windows && "onl
   const { home, dir } = setup(t);
   const file = write(join(dir, "a.sh"), "curl x\n");
   const EXLOCK = 0x10000000; // libuv's own flag: nobody else may open it
-  const held = openSync(file, constants.O_RDONLY | EXLOCK);
+  const held = openSync(file, constants.O_RDWR | EXLOCK);
   t.after(() => closeSync(held));
   assert.throws(() => readFileSync(file), { code: "EBUSY" });
   const r = review(dir, home);

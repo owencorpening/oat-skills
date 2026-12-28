@@ -16,16 +16,12 @@ jobs:
         os: [ubuntu-latest, macos-latest, windows-latest]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 10
-    defaults:
-      run:
-        shell: bash # Git Bash on Windows
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
         with:
           node-version: 24
-      # Nothing to install: plain Node and sh.
-      - if: runner.os == 'Windows'
-        shell: pwsh
-        run: node probe.mjs; echo GITBASH; & 'C:\Program Files\Git\bin\bash.exe' -c 'node probe.mjs'; exit 1
+      # Nothing to install: plain Node and sh, which is Git Bash's on Windows.
+      # npm itself isn't started from Git Bash there: that would let the tests
+      # read files that are locked.
       - run: npm test

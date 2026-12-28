@@ -57,12 +57,11 @@ function icacls(...args) {
   if (r.status !== 0) throw new Error(`icacls: ${r.error ?? r.stdout + r.stderr}`);
 }
 // Root may read everything, so locking does nothing. The same goes for an
-// administrator on Windows in a program that Git Bash started.
-export const mayReadAll = (() => {
+// administrator on Windows in Git Bash and what it starts.
+const reads = (read) => {
   const dir = mkdtempSync(join(tmpdir(), "oat-skills-test-"));
   try {
-    readFileSync(lock(write(join(dir, "x"), "x")));
-    return "this user may read everything";
+    return read(lock(write(join(dir, "x"), "x"))) && "this user may read everything";
   } catch (e) {
     if (!["EACCES", "EPERM"].includes(e.code)) throw e;
     return false;
@@ -70,7 +69,9 @@ export const mayReadAll = (() => {
     unlock(join(dir, "x"), 0o600);
     rmSync(dir, { recursive: true, force: true });
   }
-})();
+};
+export const mayReadAll = reads((file) => readFileSync(file, "utf8") === "x");
+export const shMayReadAll = reads((file) => spawnSync("sh", ["-c", 'cat "$1"', "sh", file]).status === 0);
 
 // The programs the review uses.
 export const TOOLS = ["awk", "cat", "cut", "find", "grep", "head", "ls", "readlink", "sed", "sh", "sort", "tr", "wc", "xargs"];

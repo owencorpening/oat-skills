@@ -61,7 +61,14 @@ npx skills add owencorpening/oat-skills --skill skillsinator --agent claude-code
 
 Then start a new Claude Code session and type `/skillsinator`.
 
-Claude Code mode needs Node.js and git.
+Claude Code mode needs Node.js and git, and on Windows Git Bash, which comes
+with Git for Windows. The scripts are tested on Linux (Ubuntu), macOS and
+Windows (Server, with Git Bash) for every change, on GitHub's machines. Claude
+Code itself isn't part of those tests. WSL wasn't tried; there the scripts run
+as on Linux.
+
+If a program the review needs is missing or doesn't work, it stops and says
+that the skill wasn't reviewed.
 
 The check for text that may try to steer your agent looks for simple
 patterns. It can miss things and flag harmless lines, so finding nothing
@@ -71,6 +78,8 @@ the check was skipped.
 ## Tests
 
 `npm test` checks the skill's scripts on made-up skills in temporary folders.
-It needs Node.js 24 and nothing else: no install, no network, and it never
-looks at your own skills. The tests are in `test/`, outside the skill, so
+It needs Node.js 24 and, on Windows, Git Bash; for the picker also Chrome,
+Chromium or, on Windows, Edge. No install, no network, and it never looks at
+your own skills. Start it from PowerShell on Windows: an administrator's Git
+Bash may read everything, so from there the tests with locked files are skipped. The tests are in `test/`, outside the skill, so
 they aren't installed with it.
