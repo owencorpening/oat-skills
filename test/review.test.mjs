@@ -217,10 +217,13 @@ test("a file that another program holds open is named", { skip: !windows && "onl
   const file = write(join(dir, "a.sh"), "curl x\n");
   const EXLOCK = 0x10000000; // libuv's own flag: nobody else may open it
   const held = openSync(file, constants.O_RDWR | EXLOCK);
-  t.after(() => closeSync(held));
-  assert.throws(() => readFileSync(file), { code: "EBUSY" });
-  const r = review(dir, home);
-  assert.deepEqual([r.unread, r.downloads], [["a.sh"], []]);
+  try {
+    assert.throws(() => readFileSync(file), { code: "EBUSY" });
+    const r = review(dir, home);
+    assert.deepEqual([r.unread, r.downloads], [["a.sh"], []]);
+  } finally {
+    closeSync(held); // before the folder is deleted
+  }
 });
 
 // Every one of these would leave a part of the report empty, as if the skill had nothing to flag.

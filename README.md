@@ -81,5 +81,6 @@ the check was skipped.
 It needs Node.js 24 and, on Windows, Git Bash; for the picker also Chrome,
 Chromium or, on Windows, Edge. No install, no network, and it never looks at
 your own skills. Start it from PowerShell on Windows: an administrator's Git
-Bash may read everything, so from there the tests with locked files are skipped. The tests are in `test/`, outside the skill, so
-they aren't installed with it.
+Bash may read everything, so from there the tests with locked files are
+skipped. The tests are in `test/`, outside the skill, so they aren't installed
+with it.
