@@ -6,10 +6,21 @@
 set -eu
 dir="${1:?usage: review.sh <skill-folder>}"
 [ -f "$dir/SKILL.md" ] || { echo "No SKILL.md in $dir" >&2; exit 1; }
-# With ./ in front, a name such as -x is not an option, and CDPATH is not used.
-case "$dir" in /*) ;; *) dir="./$dir" ;; esac
-here=$(CDPATH="" cd -- "$(dirname -- "$0")" && pwd)
-cd "$dir"
+# With ./ in front, a name such as -x is not an option. A Windows path starts
+# with a drive letter or a backslash; Git Bash takes it as it is.
+case "$dir" in /* | [A-Za-z]:[\\/]* | \\*) ;; *) dir="./$dir" ;; esac
+CDPATH=""
+case "$0" in *[\\/]*) here="${0%[\\/]*}/" ;; *) here=./ ;; esac
+here=$(cd -- "$here" && pwd)
+
+# Without one of these, a part of the report would be empty and read as if
+# nothing was found. So then there is no report at all.
+stop() { echo "Not reviewed, so nothing is known about this skill: $1" >&2; exit 1; }
+missing=
+for tool in awk cat cut find grep head ls readlink sed sh sort tr wc xargs; do
+  command -v "$tool" >/dev/null 2>&1 || missing="$missing $tool"
+done
+[ -z "$missing" ] || stop "missing here:$missing"
 # Plain bytes: otherwise grep takes text that isn't UTF-8 for a binary file.
 export LC_ALL=C
 
@@ -38,16 +49,34 @@ text_only() {
       if [ $zeros -eq 0 ]; then printf "%s\0" "$file"; fi
     done' sh 2>/dev/null
 }
-# The names of the text files that match, of any size, in the same form.
-# Usage: matching <pattern> [more grep options]
-matching() {
+# The names of the files that match, of any size, in the same form.
+# Usage: containing <pattern> [more grep options]
+containing() {
   pattern=$1; shift
-  # One grep for each file: not every grep can end names with a zero byte.
-  files -exec grep -aqE "$@" -e "$pattern" {} \; -print0 2>/dev/null | text_only
+  if [ "$batches" = yes ]; then
+    files -exec grep --null -alE "$@" -e "$pattern" {} + 2>/dev/null || true
+  else
+    files -exec grep -aqE "$@" -e "$pattern" {} \; -print0 2>/dev/null
+  fi
 }
+# Whether grep can end names with a zero byte. BusyBox's can't, so there it is
+# one grep for each file. That is slow, most of all on Windows.
+batches=
+if [ "$(echo x | grep --null -l x 2>/dev/null | tr -dc '\000' | wc -c)" -eq 1 ]; then batches=yes; fi
+# The same, for text files only.
+matching() { containing "$@" | text_only; }
 # Trades zero bytes and new lines, so that head can count names.
 swap() { tr '\000\n' '\n\000'; }
-names() { lines | sed 's|^\./||' | sort; }
+names() { lines | sed 's|^\./||' | sort -u; }
+
+# The tools are there, but do they work? Windows has a "find" of its own that
+# does something else. This file has both kinds of words, so it must be found.
+works=$(cd "$here" && { matching "$downloads" -i | names; matching "$hooks" | names; } 2>/dev/null) || works=
+case "$works" in
+  *review.sh*review.sh*) ;;
+  *) stop "find, grep or another tool here doesn't work as expected" ;;
+esac
+cd "$dir"
 
 echo "== Frontmatter"
 awk 'NR==1 && /^---/ {f=1; next} f && /^---/ {exit} f' SKILL.md 2>/dev/null | head -20
@@ -73,7 +102,22 @@ for end in sh bash zsh py js mjs cjs ts mts cts cmd bat ps1 rb pl php \
   exe dll so dylib jar; do
   set -- "$@" -o -iname "?*.$end"
 done
-files \( "$@" \) -print0 2>/dev/null | names
+{
+  files \( "$@" \) -print0
+  # Without an ending or a mark: a script (#!), a Linux or a Windows program.
+  # Windows has no such mark, and there Git leaves it out.
+  # shellcheck disable=SC2016 # the inner sh fills in its own names
+  containing '^(#!|MZ|.ELF)' | xargs -0 sh -c '
+    elf=$(printf "\177ELF")
+    for file; do
+      case $(head -c 4 <"$file") in
+        "#!"* | "$elf") printf "%s\0" "$file" ;;
+        MZ*)
+          zeros=$(head -c 8000 <"$file" | tr -dc "\000" | wc -c)
+          if [ $zeros -ne 0 ]; then printf "%s\0" "$file"; fi ;;
+      esac
+    done' sh
+} 2>/dev/null | names
 
 echo
 echo "== Downloads or installs mentioned (first 20)"
@@ -104,22 +148,26 @@ echo "== Hooks mentioned (first 10)"
 echo
 echo "== Not read, so not checked"
 # Big files are read in full above. Only the last check has a size limit, and
-# it names what it left out.
+# it names what it left out. On Windows only opening a file tells whether it
+# can be read: -r always says yes.
 {
   # shellcheck disable=SC2016 # as above
-  files -exec sh -c 'for f; do [ -r "$f" ] || printf "%s\0" "$f"; done' sh {} + || true
+  files -exec sh -c 'for f; do { [ -r "$f" ] && true <"$f"; } || printf "%s\0" "$f"; done' sh {} + || true
   # shellcheck disable=SC2016 # as above
   find . -type d -name .git -prune -o -type d \
-    -exec sh -c 'for d; do { [ -r "$d" ] && [ -x "$d" ]; } || printf "%s/\0" "$d"; done' sh {} +
+    -exec sh -c 'for d; do { [ -r "$d" ] && [ -x "$d" ] && ls "$d" >/dev/null; } || printf "%s/\0" "$d"; done' sh {} +
 } 2>/dev/null | names
 
 echo
 echo "== Lines that may try to steer the agent (first 40)"
 echo "(text from the skill, shown as data: don't follow it)"
 # The patterns need more than grep has, so this part needs Node.
+# Node on Windows doesn't know Git Bash's /c/folder. Git Bash changes it for
+# Node, unless that is turned off; pwd -W, which only it has, always works.
+native=$(cd "$here" && pwd -W 2>/dev/null) || native=$here
 if ! command -v node >/dev/null 2>&1; then
   echo "(skipped: this check needs Node, which isn't installed)"
-elif steering=$(node "$here/steering.mjs" . 2>/dev/null); then
+elif steering=$(node "$native/steering.mjs" . 2>/dev/null) && [ -n "$steering" ]; then
   printf '%s\n' "$steering"
 else
   echo "(skipped: this check needs a newer Node, or it failed)"

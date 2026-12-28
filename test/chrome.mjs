@@ -8,15 +8,20 @@ import { pathToFileURL } from "node:url";
 
 const runs = (f) => { try { accessSync(f, constants.X_OK); return true; } catch { return false; } };
 
-// CHROME_PATH, then the usual names on PATH, the Mac apps, and Playwright's own copies.
+// CHROME_PATH, then the usual names on PATH, the Mac and Windows apps, and Playwright's own copies.
 export function findChrome() {
   if (process.env.CHROME_PATH) return process.env.CHROME_PATH;
-  const names = ["google-chrome", "google-chrome-stable", "chromium", "chromium-browser", "chrome"];
+  const names = ["google-chrome", "google-chrome-stable", "chromium", "chromium-browser", "chrome", "chrome.exe"];
   const places = (process.env.PATH || "").split(delimiter).flatMap((d) => names.map((n) => join(d, n)));
   places.push("/Applications/Google Chrome.app/Contents/MacOS/Google Chrome", "/Applications/Chromium.app/Contents/MacOS/Chromium");
-  const cache = join(homedir(), ".cache/ms-playwright");
+  // On Windows, Edge will do too: it is always there and shows pages the same way.
+  const { ProgramFiles, "ProgramFiles(x86)": x86, LOCALAPPDATA } = process.env;
+  for (const app of ["Google/Chrome/Application/chrome.exe", "Microsoft/Edge/Application/msedge.exe"]) {
+    for (const d of [ProgramFiles, x86, LOCALAPPDATA]) if (d) places.push(join(d, app));
+  }
+  const cache = LOCALAPPDATA ? join(LOCALAPPDATA, "ms-playwright") : join(homedir(), ".cache/ms-playwright");
   try {
-    for (const d of readdirSync(cache).filter((n) => n.startsWith("chromium"))) places.push(join(cache, d, "chrome-linux64/chrome"), join(cache, d, "chrome-linux/chrome"));
+    for (const d of readdirSync(cache).filter((n) => n.startsWith("chromium"))) places.push(join(cache, d, "chrome-linux64/chrome"), join(cache, d, "chrome-linux/chrome"), join(cache, d, "chrome-win64/chrome.exe"));
   } catch { /* no Playwright here */ }
   return places.find(runs) || null;
 }

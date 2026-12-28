@@ -109,7 +109,9 @@ Mark any the user already has.
    If the repo has copies for several tools, prefer `.claude/skills/<name>`,
    then `skills/<name>`, then `plugin/skills/<name>`.
 3. Run `sh <this-skill-folder>/scripts/review.sh <skill-folder>`. It only
-   reads files.
+   reads files. Put both paths in quotes; on Windows this needs Git Bash.
+   If it says "Not reviewed", or doesn't run, tell the user the skill
+   couldn't be checked and why. Never take that for a clean review.
    A file listed as `name -> place` is a link; the review doesn't look
    behind it, so say so if it points outside the skill.
    It searches text files of any size for downloads and hooks. Files that

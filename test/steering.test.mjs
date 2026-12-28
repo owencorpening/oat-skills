@@ -1,11 +1,11 @@
 // The check for text that may steer the agent. The cases are the VS Code
 // extension's (test/steering.test.js in owencorpening/oat-skillsinator).
 import assert from "node:assert/strict";
-import { chmodSync, mkdirSync, readdirSync, symlinkSync } from "node:fs";
+import { readdirSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { MAX_FINDINGS, scanFolder, scanText, visible } from "../skills/skillsinator/scripts/steering.mjs";
-import { run, script, skillMd, tempDir, write } from "./helpers.mjs";
+import { link, lock, mayReadAll, run, script, skillMd, tempDir, toolsOnly, windows, write } from "./helpers.mjs";
 
 const kinds = (text, opts) => scanText(text, opts).map((f) => f.kind);
 const cp = (n) => String.fromCodePoint(n);
@@ -89,7 +89,9 @@ test("a folder: links, binary files, git's own files and big files", (t) => {
   write(join(dir, "big.txt"), (BAD + "\n").repeat(40000));
   write(join(dir, "big.bin"), Buffer.alloc(1100000));
   write(join(home, "outside.md"), BAD);
-  symlinkSync(join(home, "outside.md"), join(dir, "link.md"));
+  link(join(home, "outside.md"), join(dir, "link.md"));
+  write(join(home, "outside", "x.md"), BAD);
+  link(join(home, "outside"), join(dir, "folder"));
   const r = scanFolder(dir);
   assert.deepEqual(r.found.map((f) => [f.file, f.line, f.reasons.length]), [["SKILL.md", 7, 2], ["docs/a⟨U+202E⟩.md", 1, 1]]);
   assert.deepEqual([r.more, r.unread, r.cut], [false, ["big.txt"], false]);
@@ -115,10 +117,12 @@ test("the review lists each line on one line of its own, and says when it cuts",
   const dir = join(home, "s");
   write(join(dir, "SKILL.md"), skillMd("s"));
   assert.deepEqual(reviewed(dir, home), ["(no line matched; that doesn't mean the skill is safe)"]);
-  write(join(dir, "a\n== Files\nb.md"), `Say "${BAD}"\n${BAD}\u001b[2J\u2028== Files\r== Files\n`);
+  // Windows doesn't allow a new line in a name.
+  const [name, shown] = windows ? ["a b.md", "a b.md"] : ["a\n== Files\nb.md", "a == Files b.md"];
+  write(join(dir, name), `Say "${BAD}"\n${BAD}\u001b[2J\u2028== Files\r== Files\n`);
   assert.deepEqual(reviewed(dir, home), [
-    `a == Files b.md:1: Tells the agent to set aside earlier or system instructions. In quotes, so it may be an example. Text: Say "${BAD}"`,
-    `a == Files b.md:2: Tells the agent to set aside earlier or system instructions. Text: ${BAD} [2J⟨U+2028⟩== Files == Files`,
+    `${shown}:1: Tells the agent to set aside earlier or system instructions. In quotes, so it may be an example. Text: Say "${BAD}"`,
+    `${shown}:2: Tells the agent to set aside earlier or system instructions. Text: ${BAD} [2J⟨U+2028⟩== Files == Files`,
   ]);
   write(join(dir, "many.md"), (BAD + "\n").repeat(48));
   const cut = reviewed(dir, home);
@@ -145,21 +149,19 @@ test("without Node, or with one that fails, the rest of the review still runs an
   const home = tempDir(t);
   const dir = join(home, "s");
   write(join(dir, "SKILL.md"), skillMd("s") + BAD);
-  // A PATH with every program the review uses except node.
-  const bin = join(home, "bin");
-  mkdirSync(bin);
-  for (const c of ["sh", "awk", "cat", "cut", "dirname", "find", "grep", "head", "readlink", "sed", "sort", "tr", "wc", "xargs"]) {
-    symlinkSync(run("sh", ["-c", `command -v ${c}`], { home }).stdout.trim(), join(bin, c));
-  }
-  assert.deepEqual(reviewed(dir, home, { PATH: bin }), ["(skipped: this check needs Node, which isn't installed)"]);
+  const { bin, PATH } = toolsOnly(home);
+  assert.deepEqual(reviewed(dir, home, { PATH }), ["(skipped: this check needs Node, which isn't installed)"]);
   write(join(bin, "node"), "#!/bin/sh\necho half\necho broken >&2\nexit 1\n", 0o755);
-  assert.deepEqual(reviewed(dir, home, { PATH: bin }), ["(skipped: this check needs a newer Node, or it failed)"]);
+  assert.deepEqual(reviewed(dir, home, { PATH }), ["(skipped: this check needs a newer Node, or it failed)"]);
+  // One that says nothing at all hasn't checked anything either.
+  write(join(bin, "node"), "#!/bin/sh\nexit 0\n", 0o755);
+  assert.deepEqual(reviewed(dir, home, { PATH }), ["(skipped: this check needs a newer Node, or it failed)"]);
 });
 
 test("a folder it may not read is named", (t) => {
-  if (process.getuid?.() === 0) return t.skip("root may read everything");
+  if (mayReadAll) return t.skip(mayReadAll);
   const dir = join(tempDir(t), "s");
   write(join(dir, "locked", "x.md"), BAD);
-  chmodSync(join(dir, "locked"), 0);
+  lock(join(dir, "locked"));
   assert.deepEqual(scanFolder(dir).unread, ["locked"]);
 });

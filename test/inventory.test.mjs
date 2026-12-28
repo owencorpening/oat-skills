@@ -1,10 +1,8 @@
 import assert from "node:assert/strict";
-import { chmodSync, mkdirSync, symlinkSync } from "node:fs";
+import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
-import { run, script, skillMd, tempDir, write } from "./helpers.mjs";
-
-const isRoot = process.getuid?.() === 0; // root may read everything
+import { link, lock, mayReadAll, run, script, skillMd, tempDir, write } from "./helpers.mjs";
 
 function setup(t) {
   const dir = tempDir(t);
@@ -87,25 +85,25 @@ test("a link to a folder is followed, a dead link is skipped", (t) => {
   const s = setup(t);
   write(join(s.dir, "elsewhere", "SKILL.md"), skillMd("linked"));
   mkdirSync(s.user, { recursive: true });
-  symlinkSync(join(s.dir, "elsewhere"), join(s.user, "link"));
-  symlinkSync(join(s.dir, "gone"), join(s.user, "dead"));
-  symlinkSync(s.user, join(s.user, "loop"));
+  link(join(s.dir, "elsewhere"), join(s.user, "link"));
+  link(join(s.dir, "gone"), join(s.user, "dead"));
+  link(s.user, join(s.user, "loop"));
   const linked = s.list().filter((k) => k.path === join(s.user, "link"));
   assert.deepEqual(names(linked), ["linked"]);
 });
 
-test("a folder it may not read is passed over", { skip: isRoot }, (t) => {
+test("a folder it may not read is passed over", { skip: mayReadAll }, (t) => {
   const s = setup(t);
   write(join(s.user, "good", "SKILL.md"), skillMd("good"));
   write(join(s.user, "locked", "inner", "SKILL.md"), skillMd("inner"));
-  chmodSync(join(s.user, "locked"), 0o000);
+  lock(join(s.user, "locked"));
   assert.deepEqual(names(s.list()), ["good"]);
 });
 
-test("a SKILL.md it can't read doesn't lose the rest of the list", { skip: isRoot }, (t) => {
+test("a SKILL.md it can't read doesn't lose the rest of the list", { skip: mayReadAll }, (t) => {
   const s = setup(t);
   write(join(s.user, "good", "SKILL.md"), skillMd("good"));
-  chmodSync(write(join(s.user, "private", "SKILL.md"), skillMd("private")), 0o000);
+  lock(write(join(s.user, "private", "SKILL.md"), skillMd("private")));
   mkdirSync(join(s.user, "odd", "SKILL.md"), { recursive: true });
   const skills = s.list();
   assert.deepEqual(names(skills), ["good", "odd", "private"]);
